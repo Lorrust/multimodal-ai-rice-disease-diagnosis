@@ -36,7 +36,25 @@ class AnthropicService:
     async def _post(self, payload: dict) -> dict:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(self.base_url, headers=self._headers(), json=payload)
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                response_text = exc.response.text.strip()
+                model_name = payload.get("model", self.default_model)
+
+                if exc.response.status_code == 404 and "model" in response_text.lower():
+                    raise RuntimeError(
+                        "Modelo Anthropic nao encontrado: "
+                        f"'{model_name}'. Atualize ANTHROPIC_MODEL no .env para um id valido, "
+                        "ou um snapshot suportado pela sua conta. "
+                        f"Resposta da API: {response_text}"
+                    ) from exc
+
+                raise RuntimeError(
+                    "Falha ao consultar a Anthropic API. "
+                    f"Status={exc.response.status_code}. Resposta: {response_text}"
+                ) from exc
+
             return response.json()
 
     async def diagnose(self, request: ChatRequest) -> AIResult:

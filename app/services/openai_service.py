@@ -1,4 +1,4 @@
-from openai import AsyncOpenAI
+from openai import APIStatusError, AsyncOpenAI
 
 from app.config import get_settings
 from app.schemas.analysis import AnalysisResponse
@@ -37,6 +37,25 @@ class OpenAIService:
         if image_reference:
             content.append({"type": "image_url", "image_url": {"url": image_reference}})
         return content
+    
+    @staticmethod
+    def _raise_model_error(exc: APIStatusError, model: str) -> None:
+        status_code = getattr(exc, "status_code", None)
+        response_body = ""
+        if getattr(exc, "response", None) is not None:
+            response_body = exc.response.text.strip()
+
+        if status_code == 404 and "model" in response_body.lower():
+            raise RuntimeError(
+                "Modelo OpenAI nao encontrado: "
+                f"'{model}'. Atualize OPENAI_MODEL no .env para um id valido da sua conta. "
+                f"Resposta da API: {response_body}"
+            ) from exc
+
+        raise RuntimeError(
+            "Falha ao consultar a OpenAI API. "
+            f"Status={status_code}. Resposta: {response_body or str(exc)}"
+        ) from exc
 
     async def diagnose(self, request: ChatRequest) -> AIResult:
         client = self._get_client()
@@ -54,11 +73,14 @@ class OpenAIService:
 
         messages.append({"role": "user", "content": self._build_user_content(request)})
 
-        response = await client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=0.2,
-        )
+        try:
+            response = await client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=0.2,
+            )
+        except APIStatusError as exc:
+            self._raise_model_error(exc, model)
 
         raw_content = response.choices[0].message.content or ""
         usage = AIUsage(

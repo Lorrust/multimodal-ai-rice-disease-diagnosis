@@ -32,7 +32,24 @@ class GeminiService:
         params = {"key": self.settings.gemini_api_key}
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(url, params=params, json=payload)
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                response_text = exc.response.text.strip()
+
+                if exc.response.status_code == 404 and "model" in response_text.lower():
+                    raise RuntimeError(
+                        "Modelo Gemini nao encontrado: "
+                        f"'{model}'. Atualize GEMINI_MODEL no .env para um id valido, "
+                        " ou outro modelo disponivel para a sua chave. "
+                        f"Resposta da API: {response_text}"
+                    ) from exc
+
+                raise RuntimeError(
+                    "Falha ao consultar a Gemini API. "
+                    f"Status={exc.response.status_code}. Resposta: {response_text}"
+                ) from exc
+
             return response.json()
 
     @staticmethod
