@@ -57,9 +57,9 @@ def parse_args() -> argparse.Namespace:
 def build_targets(selected_providers: list[str] | None) -> list[ModelTarget]:
     settings = get_settings()
     targets = [
-        ModelTarget(provider="openai", model=settings.openai_model, label="GPT-4.1"),
-        ModelTarget(provider="anthropic", model=settings.anthropic_model, label="Claude 4.6 Sonnet"),
-        ModelTarget(provider="gemini", model=settings.gemini_model, label="Gemini 2.5 Flash"),
+        ModelTarget(provider="openai", model=settings.openai_model, label=settings.openai_model),
+        ModelTarget(provider="anthropic", model=settings.anthropic_model, label=settings.anthropic_model),
+        ModelTarget(provider="gemini", model=settings.gemini_model, label=settings.gemini_model),
     ]
     if not selected_providers:
         return targets
